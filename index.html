@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DM / WhatsApp Sipariş & Kâr Hesaplayıcı</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .wrap { width: 100%; max-width: 520px; }
+    h1 { font-size: 1.35rem; margin: 0 0 6px; }
+    p.sub { color: var(--muted); margin: 0 0 18px; font-size: 0.92rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .box span { display: block; font-size: 0.78rem; color: var(--muted); }
+    .box strong { font-size: 1.15rem; margin-top: 4px; display: block; }
+    .profit-pos { color: var(--accent); }
+    .profit-neg { color: var(--danger); }
+    pre {
+      white-space: pre-wrap;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      margin: 0 0 12px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: 0;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.99); }
+    .toast { text-align: center; font-size: 0.84rem; color: var(--accent); min-height: 20px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Sipariş Fişi & Net Kâr Hesaplayıcı</h1>
+    <p class="sub">Kargo, komisyon ve paketleme dahil gerçek kârı gör; fişi tek tıkla kopyala.</p>
+
+    <div class="card">
+      <div class="grid">
+        <div class="full">
+          <label>Ürün / Sipariş Adı</label>
+          <input id="product" type="text" value="Oversize Hoodie" />
+        </div>
+        <div>
+          <label>Satış Fiyatı (TL)</label>
+          <input id="price" type="number" value="850" step="any" />
+        </div>
+        <div>
+          <label>Ürün Maliyeti (TL)</label>
+          <input id="cost" type="number" value="320" step="any" />
+        </div>
+        <div>
+          <label>Kargo Maliyeti (TL)</label>
+          <input id="shipping" type="number" value="95" step="any" />
+        </div>
+        <div>
+          <label>Paketleme (TL)</label>
+          <input id="packaging" type="number" value="20" step="any" />
+        </div>
+        <div class="full">
+          <label>Platform / Ödeme Komisyonu (%)</label>
+          <input id="feePct" type="number" value="10" step="any" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="summary">
+        <div class="box">
+          <span>Komisyon Tutarı</span>
+          <strong id="feeVal">0 TL</strong>
+        </div>
+        <div class="box">
+          <span>Toplam Gider</span>
+          <strong id="expenseVal">0 TL</strong>
+        </div>
+        <div class="box">
+          <span>Net Kâr</span>
+          <strong id="profitVal">0 TL</strong>
+        </div>
+        <div class="box">
+          <span>Kâr Marjı</span>
+          <strong id="marginVal">%0</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <pre id="receipt"></pre>
+      <button id="copyBtn" type="button">WhatsApp / DM Fişini Kopyala</button>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    const ids = ["product", "price", "cost", "shipping", "packaging", "feePct"];
+    const els = Object.fromEntries(ids.map(id => [id, document.getElementById(id)]));
+    const fmt = n => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(n);
+
+    function calc() {
+      const product = els.product.value.trim() || "Sipariş";
+      const price = parseFloat(els.price.value) || 0;
+      const cost = parseFloat(els.cost.value) || 0;
+      const shipping = parseFloat(els.shipping.value) || 0;
+      const packaging = parseFloat(els.packaging.value) || 0;
+      const feePct = parseFloat(els.feePct.value) || 0;
+
+      const fee = price * (feePct / 100);
+      const totalExpense = cost + shipping + packaging + fee;
+      const profit = price - totalExpense;
+      const margin = price > 0 ? (profit / price) * 100 : 0;
+
+      document.getElementById("feeVal").textContent = `${fmt(fee)} TL`;
+      document.getElementById("expenseVal").textContent = `${fmt(totalExpense)} TL`;
+
+      const profitEl = document.getElementById("profitVal");
+      profitEl.textContent = `${fmt(profit)} TL`;
+      profitEl.className = profit >= 0 ? "profit-pos" : "profit-neg";
+
+      document.getElementById("marginVal").textContent = `%${fmt(margin)}`;
+
+      document.getElementById("receipt").textContent =
+`📦 SİPARİŞ ÖZETİ
+• Ürün: ${product}
+• Tutar: ${fmt(price)} TL
+• Kargo: ${fmt(shipping)} TL
+• Durum: Onaylandı / Hazırlanıyor`;
+    }
+
+    ids.forEach(id => els[id].addEventListener("input", calc));
+    calc();
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      const text = document.getElementById("receipt").textContent;
+      const toast = document.getElementById("toast");
+      try {
+        await navigator.clipboard.writeText(text);
+        toast.textContent = "Fiş panoya kopyalandı.";
+      } catch {
+        toast.textContent = "Kopyalama izin verilmedi; metni elle seçebilirsin.";
+      }
+      setTimeout(() => (toast.textContent = ""), 2500);
+    });
+  </script>
+</body>
+</html>
